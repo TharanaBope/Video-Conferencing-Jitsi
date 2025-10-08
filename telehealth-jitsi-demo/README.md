@@ -52,6 +52,23 @@ The application will be available at **`http://localhost:5173`**
 
 ## 🎮 Demo Usage
 
+### Mock Data System
+
+**No Backend Required:** All data is stored in-memory using React Context API.
+
+**Mock Users Available:**
+- **Doctors:**
+  - Dr. Sarah Johnson (Cardiology)
+  - Dr. Michael Chen (General Practice)
+  - Dr. Emily Williams (Pediatrics)
+- **Patients:**
+  - John Doe
+  - Jane Smith
+
+**Sample Appointments:** Auto-generated with realistic dates (today, tomorrow, next week)
+
+**⚠️ Note:** All data resets on page refresh (no persistence/database).
+
 ### 1. Home Page
 - Visit `http://localhost:5173`
 - Choose to login as **Patient** or **Doctor**
@@ -92,36 +109,151 @@ To prove unlimited concurrent meetings:
 ```
 src/
 ├── components/
-│   ├── appointment/       # Appointment booking components
-│   ├── dashboard/         # Patient & Doctor dashboards
-│   ├── video/            # VideoRoom & WaitingRoom
-│   └── common/           # Reusable UI components
-├── pages/                # Route pages
-│   ├── HomePage.tsx
-│   ├── LoginPage.tsx
-│   ├── DashboardPage.tsx
-│   ├── WaitingRoomPage.tsx
-│   └── MeetingPage.tsx
-├── context/              # React Context providers
-│   ├── AuthContext.tsx
-│   └── AppointmentContext.tsx
-├── types/                # TypeScript type definitions
-├── utils/                # Utility functions & config
-│   ├── jitsiConfig.ts   # Jitsi SDK configuration
-│   ├── roomGenerator.ts
-│   └── mockData.ts
-└── App.tsx              # Main app with routing
+│   ├── appointment/
+│   │   └── AppointmentBooking.tsx  # Appointment booking form
+│   ├── dashboard/
+│   │   ├── DoctorDashboard.tsx     # Doctor appointment queue
+│   │   └── PatientDashboard.tsx    # Patient appointments view
+│   ├── video/
+│   │   ├── VideoRoom.tsx           # Jitsi meeting component
+│   │   └── WaitingRoom.tsx         # Pre-call device check
+│   └── ui/                         # Reusable UI components
+│       ├── Avatar.tsx
+│       ├── Badge.tsx
+│       ├── Button.tsx
+│       └── Card.tsx
+├── pages/                          # Route pages
+│   ├── HomePage.tsx                # Landing page (role selection)
+│   ├── LoginPage.tsx               # User selection (mock login)
+│   ├── DashboardPage.tsx           # Main dashboard (role-based)
+│   ├── WaitingRoomPage.tsx         # Pre-call waiting room
+│   └── MeetingPage.tsx             # Video call page
+├── context/                        # React Context providers
+│   ├── AuthContext.tsx             # Authentication state
+│   └── AppointmentContext.tsx      # Appointment management
+├── types/                          # TypeScript type definitions
+│   ├── user.types.ts               # User, Patient, Doctor types
+│   ├── appointment.types.ts        # Appointment types
+│   └── jitsi.types.ts             # Jitsi configuration types
+├── utils/                          # Utility functions & config
+│   ├── jitsiConfig.ts             # Jitsi SDK configuration factory
+│   ├── roomGenerator.ts           # Room name generator
+│   └── mockData.ts                # Sample users & appointments
+├── App.tsx                         # Main app with routing
+└── main.tsx                        # App entry point
 ```
 
 ## ⚙️ Technology Stack
 
-- **React 18** with TypeScript
-- **Vite** - Fast build tool
-- **@jitsi/react-sdk** - Official Jitsi Meet React SDK
-- **React Router v6** - Client-side routing
-- **TailwindCSS** - Utility-first CSS framework
-- **Lucide React** - Icon library
-- **date-fns** - Date utilities
+- **React 19.1.1** with TypeScript 5.9.3
+- **Vite 7.1.7** - Fast build tool
+- **@jitsi/react-sdk 1.4.4** - Official Jitsi Meet React SDK
+- **React Router 7.9.3** - Client-side routing
+- **TailwindCSS 4.1.14** - Utility-first CSS framework
+- **Lucide React 0.544.0** - Icon library
+- **date-fns 4.1.0** - Date utilities
+- **UUID 13.0.0** - Unique identifier generation
+
+## 🏛️ State Management Architecture
+
+**Pattern:** React Context API (no Redux/Zustand)
+
+### AuthContext (`src/context/AuthContext.tsx`)
+Manages user authentication and session state.
+
+**Provides:**
+- `currentUser`: Current logged-in user (Patient or Doctor)
+- `login(user)`: Set current user
+- `logout()`: Clear session
+- `isAuthenticated`: Boolean authentication status
+
+**Used by:** All protected pages and components
+
+### AppointmentContext (`src/context/AppointmentContext.tsx`)
+Manages appointment data (in-memory, no backend).
+
+**Provides:**
+- `appointments`: Array of all appointments
+- `addAppointment(appointment)`: Create new appointment
+- `getAppointmentById(id)`: Retrieve specific appointment
+- Sample data via `generateSampleAppointments()`
+
+**Context Hierarchy:**
+```tsx
+<AuthProvider>
+  <AppointmentProvider>
+    <RouterProvider router={router} />
+  </AppointmentProvider>
+</AuthProvider>
+```
+
+## 🎥 Jitsi Integration Details
+
+### Core Integration (`src/components/video/VideoRoom.tsx`)
+
+The VideoRoom component wraps the `@jitsi/react-sdk` JitsiMeeting component:
+
+```tsx
+<JitsiMeeting
+  domain={JITSI_DOMAIN}              // meet.jit.si or self-hosted
+  roomName={appointment.roomName}    // Unique per appointment
+  configOverwrite={...}              // Video settings, UI features
+  interfaceConfigOverwrite={...}     // Toolbar buttons, branding
+  userInfo={{ displayName, email }}  // User identity
+  onApiReady={handleApiReady}        // Event listeners
+/>
+```
+
+### Configuration Factory (`src/utils/jitsiConfig.ts`)
+
+Centralized Jitsi configuration via `createJitsiConfig(roomName, user, enableJWT)`:
+- Video quality settings (resolution, bitrate)
+- Audio constraints
+- UI customization (toolbar buttons, chat, recording)
+- Pre-join page settings
+- Mobile optimizations
+
+**Environment Variable:**
+- `VITE_JITSI_DOMAIN` - Defaults to `meet.jit.si` for demo
+- Set to your domain for production (e.g., `jitsi.yourdomain.com`)
+
+### Room Naming Convention
+
+**Format:** `telehealth-{appointmentId}-{timestamp}`
+
+**Generated by:** `src/utils/roomGenerator.ts`
+
+**Purpose:** Ensures unique, collision-free room names for each appointment
+
+**Example:** `telehealth-a1b2c3d4-1234567890`
+
+## 🔀 Routing Flow
+
+**User Journey Through the Application:**
+
+```
+HomePage (/)
+  ↓ Click "Login as Patient" or "Login as Doctor"
+LoginPage (/login?role=patient|doctor)
+  ↓ Select mock user account
+DashboardPage (/dashboard)
+  ├─ Patient: Book new appointment or join existing
+  └─ Doctor: View patient queue and upcoming appointments
+       ↓ Click "Join Call" on appointment
+WaitingRoomPage (/waiting-room/:appointmentId)
+  ↓ Test camera/microphone, click "Join Call"
+MeetingPage (/meeting/:appointmentId)
+  ↓ Full-screen Jitsi video call
+  ↓ Click "End Call" or leave meeting
+DashboardPage (redirect back)
+```
+
+**Routes Defined (`src/App.tsx`):**
+- `/` - HomePage (landing/role selection)
+- `/login` - LoginPage (user selection with `?role=patient|doctor`)
+- `/dashboard` - DashboardPage (role-based dashboard)
+- `/waiting-room/:appointmentId` - WaitingRoomPage (pre-call check)
+- `/meeting/:appointmentId` - MeetingPage (video call)
 
 ## 📊 Comparison: Zoom SDK vs Jitsi Meet
 
@@ -204,6 +336,31 @@ Edit `src/utils/jitsiConfig.ts` to customize:
 - Pre-join settings
 - Recording options
 
+### TypeScript Configuration
+
+**IMPORTANT:** This project uses `isolatedModules: true` in `tsconfig.app.json`.
+
+**Type Definition Rules:**
+- ✅ Use `export type` for type definitions (e.g., `export type User = { ... }`)
+- ❌ Avoid `export interface` (can cause module export errors)
+- ✅ All types are defined in `src/types/` directory
+
+**Why:** The `isolatedModules` setting ensures each file can be transpiled independently, which is required for fast builds with Vite.
+
+### TailwindCSS v4 Configuration
+
+**PostCSS Setup (postcss.config.js):**
+```javascript
+export default {
+  plugins: {
+    '@tailwindcss/postcss': {},  // ⚠️ Use this, NOT 'tailwindcss' directly
+    autoprefixer: {},
+  },
+}
+```
+
+**Why:** TailwindCSS v4 requires the `@tailwindcss/postcss` plugin. Using `tailwindcss` directly will cause build errors.
+
 ## 🔐 Security Considerations
 
 ### For Demo
@@ -225,7 +382,7 @@ Edit `src/utils/jitsiConfig.ts` to customize:
 ### Camera/Microphone Not Working
 - Ensure browser has permissions to access devices
 - Check if other applications are using camera/mic
-- Use HTTPS (required for WebRTC)
+- Use HTTPS (required for WebRTC on localhost or production)
 
 ### Video Call Not Connecting
 - Check internet connection
@@ -233,11 +390,44 @@ Edit `src/utils/jitsiConfig.ts` to customize:
 - For self-hosted: Open port 10000/UDP
 - Try different browser (Chrome recommended)
 
-### Build Errors
+### Blank White Page / Module Errors
+**Cause:** TypeScript export errors (using `interface` instead of `type`)
+**Fix:** Ensure all type exports use `export type` keyword
+
+### PostCSS/TailwindCSS Build Errors
+**Symptom:** "Cannot use tailwindcss directly as a PostCSS plugin"
+**Fix:** Verify `postcss.config.js` uses `@tailwindcss/postcss` plugin
+
+### Vite Cache Issues / HMR Not Working
+**Symptom:** Changes not reflecting, hot module replacement failures
+**Fix:**
 ```bash
-# Clear cache and reinstall
+# Windows
+rmdir /s /q node_modules\.vite
+npm run dev
+
+# Linux/Mac
+rm -rf node_modules/.vite
+npm run dev
+```
+
+### Port Already in Use
+**Behavior:** Vite auto-increments ports (5173 → 5174 → 5175)
+**Fix:**
+```bash
+# Windows - Find process using port
+netstat -ano | findstr :5173
+
+# Linux/Mac - Find and kill process
+lsof -ti:5173 | xargs kill -9
+```
+
+### Build Errors After Dependencies Update
+```bash
+# Clear everything and reinstall
 rm -rf node_modules package-lock.json
 npm install
+npm run build
 ```
 
 ## 📚 Additional Resources
@@ -249,16 +439,35 @@ npm install
 
 ## 💡 Next Steps for Production
 
-1. ✅ **Test the Demo** - Run and verify all features
-2. ✅ **Demonstrate** - Show concurrent meeting capability to stakeholders
-3. 🔄 **Self-Host Jitsi** - Set up your own server
-4. 🔄 **Implement Backend** - Build API for appointments, users, authentication
-5. 🔄 **Add JWT Auth** - Secure room access with tokens
-6. 🔄 **Database Integration** - Store appointments, users, call logs
-7. 🔄 **HIPAA Compliance** - Follow healthcare regulations
-8. 🔄 **Payment Integration** - Billing for consultations
-9. 🔄 **EHR Integration** - Connect with existing health records
-10. 🚀 **Deploy** - Launch your telehealth platform!
+### Phase 1: Testing & Validation ✅
+1. ✅ **Test the Demo** - Run and verify all features work
+2. ✅ **Demonstrate Concurrent Calls** - Show multiple simultaneous meetings to stakeholders
+3. ✅ **Verify Mock Data Flow** - Test appointment booking, user switching, room creation
+
+### Phase 2: Infrastructure Setup 🔄
+4. 🔄 **Self-Host Jitsi Server** - Deploy Docker-based Jitsi on Ubuntu 22.04 (8GB RAM, 4 vCPU)
+5. 🔄 **Configure Domain & SSL** - Set up DNS and HTTPS certificates (Let's Encrypt)
+6. 🔄 **Update VITE_JITSI_DOMAIN** - Point frontend to your Jitsi server
+
+### Phase 3: Backend Development 🔄
+7. 🔄 **Build REST API** - Node.js/Express or Python/FastAPI backend
+8. 🔄 **Replace AuthContext** - Implement real authentication (JWT, OAuth, or session-based)
+9. 🔄 **Replace AppointmentContext** - Build appointment CRUD endpoints
+10. 🔄 **Database Integration** - PostgreSQL/MongoDB for users, appointments, call logs
+11. 🔄 **Implement JWT for Jitsi** - Secure room access with token generation endpoint
+
+### Phase 4: Security & Compliance 🔄
+12. 🔄 **Enable E2E Encryption** - Configure Jitsi server for encrypted meetings
+13. 🔄 **Implement Audit Logging** - Track all user actions and call history
+14. 🔄 **HIPAA Compliance Checklist** - Data encryption, access controls, BAAs
+15. 🔄 **Penetration Testing** - Security assessment before launch
+
+### Phase 5: Production Features 🔄
+16. 🔄 **Payment Integration** - Stripe/PayPal for consultation billing
+17. 🔄 **EHR Integration** - Connect with FHIR-compliant health record systems
+18. 🔄 **Notifications** - Email/SMS reminders for appointments
+19. 🔄 **Recording & Transcription** - Optional call recording with consent
+20. 🚀 **Deploy & Launch** - Production deployment with monitoring
 
 ## 📝 Development Commands
 
@@ -266,14 +475,14 @@ npm install
 # Run development server
 npm run dev
 
-# Build for production
+# Build for production (TypeScript compile + Vite build)
 npm run build
 
 # Preview production build
 npm run preview
 
-# Type check
-npm run type-check
+# Lint code with ESLint
+npm run lint
 ```
 
 ## 📄 License
