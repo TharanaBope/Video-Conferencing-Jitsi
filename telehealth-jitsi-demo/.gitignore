@@ -37,11 +37,7 @@ node_modules/.vite
 *.sln
 *.sw?
 
-# AI/Claude Code context
-.claude
 
-# Playwright MCP
-.playwright-mcp
 
 # OS files
 Thumbs.db
